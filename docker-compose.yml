@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bdd-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  mongodb:
+    image: mongo:7
+    container_name: bdd-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-mongo}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?MONGO_PASSWORD is required}
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongodb_data:/data/db
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: bdd-rustfs
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?RUSTFS_ACCESS_KEY is required}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?RUSTFS_SECRET_KEY is required}
+    volumes:
+      - rustfs_data:/data
+    networks:
+      - traefik_net
+    labels:
+      - "traefik.enable=true"
+
+      # API — port 9000
+      - "traefik.http.routers.rustfs-api.rule=Host(`rust-api.evolversfr.com`)"
+      - "traefik.http.routers.rustfs-api.entrypoints=websecure"
+      - "traefik.http.routers.rustfs-api.tls=true"
+      - "traefik.http.routers.rustfs-api.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.rustfs-api.service=rustfs-api-svc"
+      - "traefik.http.services.rustfs-api-svc.loadbalancer.server.port=9000"
+
+      # Console — port 9001
+      - "traefik.http.routers.rustfs-console.rule=Host(`rustfs-console.evolversfr.com`)"
+      - "traefik.http.routers.rustfs-console.entrypoints=websecure"
+      - "traefik.http.routers.rustfs-console.tls=true"
+      - "traefik.http.routers.rustfs-console.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.rustfs-console.service=rustfs-console-svc"
+      - "traefik.http.services.rustfs-console-svc.loadbalancer.server.port=9001"
+
+volumes:
+  postgres_data:
+  mongodb_data:
+  rustfs_data:
+
+networks:
+  traefik_net:
+    external: true
